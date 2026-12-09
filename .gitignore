@@ -1,0 +1,22 @@
+# Local per-test-case credentials
+**/.env
+!**/.env.example
+**/customer_data.csv
+!**/customer_data.example.csv
+Test Cases/.script_builder_runs/
+
+# Local Python environments and generated files
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Reports and executable build output
+Reports/
+**/Reports/
+build/
+dist/
+*.log
