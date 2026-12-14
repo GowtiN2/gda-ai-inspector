@@ -18,7 +18,7 @@ flowchart TD
     G[Agree and implement an alternate test approach]
     H{Choose authoring path}
     H1[Add actions manually in Script Builder]
-    H2[Import local .feature or .txt and review parsed steps]
+    H2[Scan screens and add UIA actions; optionally import a requirement]
     I[Confirm UIA mappings; resolve missing or ambiguous steps]
     J[Review and edit draft; add meaningful assertions]
     K[Run Draft: execute all current steps from the beginning]
@@ -30,7 +30,7 @@ flowchart TD
     O{Expected behavior verified?}
     P[Review failure details, locator, and screenshot]
     Q[Update test data, locator, or steps; refresh Inspector if UI changed]
-    R[Save final .py and local .env after draft passes]
+    R[Save final .py and non-sensitive local test data after draft passes]
     S[Product / QA reviews the passing result and makes release decision]
 
     A --> B --> C --> D --> E --> F
@@ -38,7 +38,7 @@ flowchart TD
     G --> J
     F -- Yes --> H
     H -- Script Builder --> H1 --> J
-    H -- Local requirement --> H2 --> I --> J
+    H -- Guided capture / requirement --> H2 --> I --> J
     J --> K --> L
     L -- Existing app --> L1 --> M
     L -- Start app --> L2 --> M
@@ -77,32 +77,51 @@ them in a test. Applications or controls that do not expose UIA information
 may not be available to this Inspector; record that constraint and agree on
 another test approach rather than assuming the control can be automated.
 
-### 3. Import a local requirement (optional)
+### 3. Capture screens and build the flow
 
-In **Script Builder**, import a local `.feature` or `.txt` file. The Inspector
-parses supported Gherkin-style actions and their data tables, then suggests
-matches against controls exposed by the selected window. Confirm ambiguous
-matches or map them manually after refreshing the UIA tree. Missing values and
-unsupported sentences block generation instead of being inferred. This is a
-local rule-based workflow; Azure backlog integration and AI interpretation
-are not included. Import one Gherkin `Scenario` at a time; scenario outlines
-and multi-scenario files are flagged for review.
+Choose **GDA IntelliGen** to open its guided-capture workspace beside the
+Inspector's UIA tree. Select the target in **Visible applications**; it remains
+the target until another window is selected. Choose
+**Capture / rescan current screen** to scan the current UIA page, bring the
+target forward, and start recording. Click, double-click, right-click, text
+entry, keyboard navigation/shortcuts, checkbox interactions, dropdown choices,
+and menu clicks are added to the ordered flow. Press **Ctrl+G** or use the
+floating controls to stop or resume; resuming rescans the current screen.
+Flow rows support action/test-data editing and UIA remapping.
+
+Alternatively, import a local `.feature` or `.txt` file from the same
+workspace. The Inspector parses supported actions and suggests matches
+against the current UIA page. Confirm ambiguous matches or map them manually.
+Missing values and unsupported sentences block generation instead of being
+inferred. The recorder filters input to the selected application process. It
+never records typed characters or resulting field values: text actions use
+`${TEST_DATA}` or `${PASSWORD}` placeholders. The current IntelliGen uses
+local deterministic parsing and UIA mapping; it is not connected to an LLM or
+Azure. Import one Gherkin `Scenario` at a time; scenario outlines and
+multi-scenario files are flagged for review.
 
 ### 4. Build and review the script
 
-In **Script Builder**, either import a local requirement or select an
-application/control, choose an action, and select **Add to Script**. Available
+In **Script Builder**, review and edit the generated Python. Available
 operations include window activation and checks; control locate, click,
-double-click, right-click, type, clear, and object/text/visibility/enabled
-checks. Type and clear actions are restricted to Edit controls.
+double-click, right-click, key presses, type, clear, checkbox check/uncheck and
+state checks, ComboBox selection, and object/text/visibility/enabled checks.
+Type and clear are restricted to Edit controls; checkbox and ComboBox
+operations require the matching UIA control type.
 
 Review the editable Python before saving. Check that the locator points to the
 intended control, the sequence reflects the requirement, and the assertions
 prove the expected outcome. Add scenario-specific setup or cleanup where
 needed. Use **Run Draft** to execute the current editable script, then save the
-final `.py` and local `.env` after the accumulated flow passes. Saving typed
-values writes them to a sibling `.env` file; keep that local test data out of
-source control and reports.
+final `.py` and local test data after the accumulated flow passes. Non-sensitive
+typed values may be saved to a sibling `.env` file; keep it out of source
+control and reports. Sensitive fields including username, password, PIN,
+secret key, API/access token, email/mail ID, and phone are masked; the recorder
+does not inspect their typed contents. Selected-row
+**Encrypt/Decrypt test data** uses Windows DPAPI, keeps decrypted values
+masked, and saves ciphertext in a `.test_data.vault` sidecar instead of plain
+`.env` or Python source. Execution reports stop taking screenshots after
+sensitive data is entered.
 
 ### 5. Execute the test
 

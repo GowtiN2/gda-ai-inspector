@@ -45,11 +45,15 @@ class HtmlExecutionReport:
         self._steps = []
         self._screenshot_target = None
         self._written = False
+        self._sensitive_data_seen = False
         self._report_directory = self._script_path.parent / "Reports"
         self._report_directory.mkdir(parents=True, exist_ok=True)
 
     def set_screenshot_target(self, target):
         self._screenshot_target = target
+
+    def mark_sensitive_data(self):
+        self._sensitive_data_seen = True
 
     @contextmanager
     def step(
@@ -91,6 +95,12 @@ class HtmlExecutionReport:
             self._steps.append(record)
 
     def _capture_screenshot(self, record):
+        if self._sensitive_data_seen:
+            record["comments"] = self._append_comment(
+                record["comments"],
+                "Screenshot omitted to protect sensitive test data.",
+            )
+            return
         if self._screenshot_target is None:
             record["comments"] = self._append_comment(
                 record["comments"], "Screenshot unavailable: no target window."
@@ -199,6 +209,19 @@ class HtmlExecutionReport:
         if action == "right-click":
             suffix = " {}".format(noun) if noun else ""
             return "User right-clicks the {}{}.".format(target, suffix)
+        if action == "press key":
+            return "User presses the configured key in the {}.".format(target)
+        if action in ("check", "uncheck"):
+            return "User {}s the {}.".format(action, target)
+        if action == "verify checked":
+            return "User verifies that the {} is checked.".format(target)
+        if action == "verify unchecked":
+            return "User verifies that the {} is unchecked.".format(target)
+        if action == "select":
+            suffix = " {}".format(noun) if noun else ""
+            return "User selects the configured option in the {}{}.".format(
+                target, suffix
+            )
         if action == "locate only":
             return "User locates the {}.".format(target)
         if action == "verify object":

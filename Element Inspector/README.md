@@ -69,14 +69,27 @@ without starting a preview.
 3. Selecting the application loads its controls. If the screen has changed,
    choose **Refresh elements**; choose **Expand all** if you need to browse all
    descendants. Other application actions include **Restore**, **Minimize**,
-   **Maximize**, and object/text/visibility/enabled checks.
-4. Select a control and choose **Locate only**, **Click**, **Double-click**,
-   **Right-click**, **Type**, **Clear**, or an object/text/visibility/enabled
-   check. **Type** and **Clear** are available for Edit controls. **Type**
-   focuses the field, selects its current contents, and types the entered text
-   with keyboard input; **Clear** empties the field.
-5. For **Type**, **Verify text**, or **Open application**, enter the requested
-   value in the text field. For **Open application**, use the full `.exe` or
+   **Maximize**, and object/text/visibility/enabled checks. With the
+   application selected (no UIA control), **Robot Keys**, **Scroll**, and
+   the hard/condition-based **Wait** actions are also available.
+4. Select a control and choose a supported action. All controls support
+   **Locate only**, **Click**, **Double-click**, **Right-click**, **Wait**,
+   **Wait until visible/enabled**, **Scroll**, **Scroll until visible**, and
+   object, text, visibility, or enabled checks. Edit controls also support
+   **Type** and **Clear**; CheckBox controls support **Check**, **Uncheck**, and
+   checked state assertions; ComboBox controls support **Select**. **Type**
+   focuses the field, selects its current contents, and types the entered text with
+   keyboard input; **Clear** empties the field. **Robot Keys** accepts
+   Robot Framework-style keys such as `CTRL+A` and `ENTER`; **Scroll** accepts
+   signed `deltaX,deltaY` values and sends wheel input at the cursor or mapped
+   control (moving to the application center if the cursor is outside it).
+   **Scroll until visible** repeats the entered delta until the selected UIA
+   element appears, with a 100-attempt limit. Wait values are in seconds. The
+   proposed-flow table includes a horizontal scrollbar for long target,
+   test-data, and UIA mapping values.
+5. For **Type**, **Verify text**, **Select**, **Open application**, **Robot
+   Keys**, **Scroll**, **Scroll until visible**, or **Wait**, enter
+   the requested value. For **Open application**, use the full `.exe` or
    `.lnk` path and add it before any other steps. **Verify text** compares the
    complete Edit value, displayed control text, or application title after
    trimming surrounding whitespace and ignoring capitalization. On failure,
@@ -93,67 +106,51 @@ without starting a preview.
    `Test Cases\<script name>\` and saves the script there; it asks before
    replacing an existing script with the same name.
 
-## Import a local requirement
+## GDA IntelliGen
 
-Choose **Import Requirement** beside **Script Builder** in the navigation bar
-and browse to a local `.feature` or `.txt` file. The importer parses Gherkin
-`Given`/`When`/`Then` steps or plain text with one supported action per line.
-It uses local rules; it does not send files to a service, use AI, or connect to
-Azure.
-Import one Gherkin `Scenario` at a time; multiple scenarios and
-`Scenario Outline` examples are marked for manual review instead of being
-combined into one script.
+Choose **GDA IntelliGen**, select a window in **Visible applications**, then
+choose **Capture / rescan current screen**. The selected application is
+brought forward and recorded while the Inspector moves behind it. Clicks,
+double-clicks, right-clicks, text-entry actions, supported keyboard
+actions, checkbox interactions, dropdown choices, and mouse-wheel scrolls
+are added to the proposed flow. Scroll steps record signed `deltaX,deltaY`
+values and map to a UIA control when available; otherwise they run at the
+cursor position.
+Use **Ctrl+G** or the floating controls to stop and resume; resuming rescans
+the current screen. Flow rows can be edited and remapped to UIA controls.
+Use **Inspect hover (target)** in the floating capture controls to outline
+the UIA element under the pointer and show its name, control type, Automation
+ID, class, hierarchy, and screen bounds in a pointer-adjacent preview.
+Inspection is limited to the selected application while it is foreground;
+the element is also selected and its path expanded in **UI elements**. The
+outline and preview do not intercept clicks. Hover only previews elements; it
+does not add flow steps. Capture still adds steps for actual interactions,
+and hover inspection turns off when capture is paused.
+Double-click a row's **Action** or **Test data** cell to edit it in place;
+press Enter or leave the cell to apply the change. Use Ctrl/Shift-click to
+select multiple rows, then choose **Delete selected**. New steps can still be
+added from **Add action from selected UIA control**.
+Use the IntelliGen panel's vertical and horizontal scrollbars to reach lower
+controls or view content that extends beyond the panel.
 
-Supported actions are launching/opening an application, verifying or checking
-an element or its text, entering/type/fill input, and clicking/pressing/
-selecting a control. Put the application `.exe` or `.lnk` path in a
-single-cell table after its launch step. Put expected verification text or
-input values in a single-cell table after the corresponding step. To enter
-multiple required fields, use a two-column table with `field` and `value`
-columns and one row per field. For example:
+The recorder filters input to the selected application process. It never
+records typed characters or reads resulting field values: text actions use
+`${TEST_DATA}` or field-specific placeholders. Sensitive fields including
+username, password, PIN, secret key, API/access token, email/mail ID, and
+phone are masked.
+Selecting a row and using **Encrypt/Decrypt test data** toggles Windows DPAPI
+protection for that row; decrypted data remains masked. Saved sensitive test
+data is stored only as ciphertext in a `.test_data.vault` sidecar and can be
+decrypted only by the same Windows user at runtime. Non-sensitive values use
+a local `.env` file. Execution reports stop taking screenshots after
+sensitive data is entered.
 
-```gherkin
-Given user launches Invoiso application
-  | C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Invoiso.lnk |
-When user verifies the welcome back screen
-  | Welcome back |
-And user enters username in the username field
-  | admin |
-And user enters password in the password field
-  | local-password |
-Then user validates Home page
-And user clicks customer side menu button
-And user clicks New customer button
-And user enters all the required fields
-  | field | value |
-  | Name  | Example Customer |
-And user clicks Save customer button
-```
-
-The importer scans controls exposed by the currently selected application
-window. It automatically applies only clear, unique matches; ambiguous matches
-are shown as suggestions for confirmation. If a control is not available in
-the current UIA tree, navigate the application to that screen, choose
-**Refresh elements**, then map the selected Inspector element. Unsupported
-sentences, missing field values, or missing application paths are highlighted
-and prevent script generation rather than being guessed.
-
-Actions such as save, submit, remove, and delete require confirmation before
-they are included. Generated steps are added to the editable Script Builder;
-they are not saved automatically. Review the Python, use **Run Draft** for a
-headed run against the live application, rerun as needed, and choose **Save
-.py** after the flow passes. Type values, including passwords, are masked in
-the import preview and are kept out of the generated Python source. Draft
-runs pass them from memory; saving writes them to the local `.env` file beside
-the script.
-
-For each **Type** step, the entered value is stored as a uniquely named
-environment variable rather than embedded in the generated Python source.
-**Run Draft** passes these in-memory values to the temporary run without
-writing a `.env` file. Saving the script writes them to a `.env` file beside
-it, and the saved script loads that file when it runs. Existing `.env` entries
-are preserved, and reports continue to redact typed values. The `.env` file
-is local test data and should not be committed or shared.
+The current release uses deterministic local parsing and UIA matching; it
+does not use an LLM or connect to Azure. For accepted syntax, control mapping,
+test-data handling, and dry-run instructions, see the
+[GDA IntelliGen guide](GDA_INTELLIGEN_README.md).
+For action descriptions, value requirements, Robot Keys syntax, and scrolling,
+see the [automation action reference](ACTIONS_REFERENCE.md).
 
 Draft runs execute in a separate Python process so the Inspector remains
 responsive. Their HTML reports and run logs are kept under

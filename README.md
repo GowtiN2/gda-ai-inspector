@@ -9,8 +9,21 @@ For the end-to-end workflow covering test authoring with the Desktop Element
 Inspector, manual execution, reporting, and failure triage, see
 [Framework and Inspector Flow](FRAMEWORK_AND_INSPECTOR_FLOW.md).
 
+For requirement-to-script generation with GDA IntelliGen, see the
+[GDA IntelliGen guide](Element%20Inspector/GDA_INTELLIGEN_README.md).
+
 For private source repository and Windows executable build guidance, see
 [Distribution](DISTRIBUTION.md).
+
+## V-1.2 — Script Builder GDA Capture
+
+This version adds target-application GDA Capture to Script Builder. It records
+UI actions as ordered, editable pywinauto steps, prompts for test data without
+reading typed values from the application, and protects sensitive values using
+the existing secure test-data workflow. IntelliGen also supports bulk
+selection and deletion of proposed flow steps. See the
+[action reference](Element%20Inspector/ACTIONS_REFERENCE.md) for capture and
+test-data details.
 
 ## What is pywinauto?
 

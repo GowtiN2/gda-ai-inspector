@@ -28,6 +28,23 @@ class FakeTree:
 
 
 class ControlTreeRefreshTests(unittest.TestCase):
+    def test_script_capture_refresh_skips_full_descendant_enumeration(self):
+        inspector = ElementInspector.__new__(ElementInspector)
+        target = SimpleNamespace(descendants=Mock())
+        inspector._target_window = cast(BaseWrapper, target)
+        inspector._refresh_control_tree = Mock()
+        inspector._captured_controls = []
+        inspector._screen_capture_number = 0
+        inspector._requirement_status = None
+
+        self.assertTrue(
+            inspector._scan_current_screen(include_capture_candidates=False)
+        )
+
+        inspector._refresh_control_tree.assert_called_once_with()
+        target.descendants.assert_not_called()
+        self.assertEqual(inspector._screen_capture_number, 0)
+
     def test_selecting_window_inspects_it_automatically(self):
         inspector = ElementInspector.__new__(ElementInspector)
         window_tree = SimpleNamespace(selection=lambda: ("window-1",))

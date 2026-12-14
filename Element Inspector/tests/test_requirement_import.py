@@ -105,7 +105,7 @@ class RequirementImportTests(unittest.TestCase):
         self.assertEqual(actions[2].aliases, ("username",))
         self.assertEqual(actions[2].value, "admin")
         self.assertTrue(actions[3].sensitive)
-        self.assertEqual(actions[3].display_value, "[PROTECTED]")
+        self.assertEqual(actions[3].display_value, "********")
         self.assertNotIn("local-password", actions[3].display_value)
         self.assertEqual(actions[4].target, "Home")
         self.assertEqual(actions[5].target, "customer")
@@ -158,6 +158,71 @@ class RequirementImportTests(unittest.TestCase):
         )
         self.assertEqual(actions[0].target, "Sign-in")
         self.assertEqual(actions[1].target, "Home")
+
+    def test_parses_keyboard_actions_without_capturing_typed_text(self):
+        actions = parse_requirement_text(
+            "When user presses Enter in the username field\n"
+            "And user presses Tab\n"
+        )
+        self.assertEqual(
+            [(action.action, action.target, action.value) for action in actions],
+            [
+                ("Press key", "username", "{ENTER}"),
+                ("Press key", "focused", "{TAB}"),
+            ],
+        )
+
+    def test_parses_robot_keys_and_scroll_actions(self):
+        actions = parse_requirement_text(
+            "When user presses keys CTRL+A, ENTER on the search field\n"
+            "And user scrolls down 3 in the customer list\n"
+            "And user scrolls 0,-100 on the results panel\n"
+            "And user scrolls until Sign in is visible using 0,-100\n"
+        )
+
+        self.assertEqual(
+            [
+                (action.action, action.target, action.value)
+                for action in actions
+            ],
+            [
+                ("Robot Keys", "search", "CTRL+A, ENTER"),
+                ("Scroll", "customer list", "DOWN 3"),
+                ("Scroll", "results panel", "0,-100"),
+                ("Scroll until visible", "Sign in", "0,-100"),
+            ],
+        )
+
+    def test_parses_invoiso_capture_actions_and_checkbox_state_checks(self):
+        actions = parse_requirement_text(
+            "verify Welcome back\n"
+            "type username\n"
+            "check Remember me checkbox\n"
+            "verify Remember me checkbox is checked\n"
+            "click Sign in button\n"
+            "double-click Customers row\n"
+            "select Chennai from City dropdown\n"
+            "clear Search field\n"
+            "right-click Customer row\n"
+        )
+
+        self.assertEqual(
+            [action.action for action in actions],
+            [
+                "Verify object",
+                "Type",
+                "Check",
+                "Verify checked",
+                "Click",
+                "Double-click",
+                "Select",
+                "Clear",
+                "Right-click",
+            ],
+        )
+        self.assertEqual(actions[3].target, "Remember me")
+        self.assertEqual(actions[6].target, "City")
+        self.assertEqual(actions[6].value, "Chennai")
 
     def test_ignores_feature_description_and_tags(self):
         actions = parse_requirement_text(
@@ -225,8 +290,9 @@ class RequirementImportTests(unittest.TestCase):
         inspector._target_window = cast(BaseWrapper, window)
         inspector._script_data_prefix = "IMPORT"
         inspector._script_env_values = {}
+        inspector._script_sensitive_keys = set()
         setattr(inspector, "script_editor", editor)
-        inspector._requirement_window = None
+        inspector._requirement_frame = None
         inspector._requirement_path = None
         inspector._requirement_tree = None
         inspector._requirement_candidate = None

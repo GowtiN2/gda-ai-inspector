@@ -28,9 +28,16 @@ _TABLE_PATTERN = re.compile(r"^\s*\|(.+)\|\s*$")
 _SENSITIVE_TARGET_WORDS = {
     "password",
     "passcode",
+    "pin",
     "secret",
     "token",
     "credential",
+    "api key",
+    "access key",
+    "email",
+    "mail",
+    "phone",
+    "mobile",
 }
 _MATCH_NOISE_WORDS = {
     "app",
@@ -59,7 +66,7 @@ class RequirementAction:
 
     @property
     def display_value(self) -> str:
-        return "[PROTECTED]" if self.sensitive and self.value else self.value
+        return "********" if self.sensitive and self.value else self.value
 
     @property
     def display_target(self) -> str:
@@ -229,6 +236,49 @@ def _parse_step(
             )
         ]
 
+    verify_state_match = re.match(
+        r"^(?:verify|verifies|validate|validates|check|checks|confirm|"
+        r"confirms)\s+(.+?)\s+(?:is\s+)?(checked|unchecked)$",
+        text,
+        re.IGNORECASE,
+    )
+    if verify_state_match:
+        target = _clean_target(verify_state_match.group(1))
+        action = (
+            "Verify checked"
+            if verify_state_match.group(2).casefold() == "checked"
+            else "Verify unchecked"
+        )
+        return [
+            RequirementAction(
+                line_number,
+                action,
+                target,
+                issue="" if target else "Specify the checkbox to verify.",
+            )
+        ]
+
+    check_match = re.match(
+        r"^(check|checks|uncheck|unchecks)\s+(.+?)$",
+        text,
+        re.IGNORECASE,
+    )
+    if check_match:
+        action = (
+            "Check"
+            if check_match.group(1).casefold().startswith("check")
+            else "Uncheck"
+        )
+        target = _clean_target(check_match.group(2))
+        return [
+            RequirementAction(
+                line_number,
+                action,
+                target,
+                issue="" if target else "Specify the checkbox to update.",
+            )
+        ]
+
     verify_match = re.match(
         r"^(?:verify|verifies|validate|validates|check|checks|confirm|"
         r"confirms)\s+(.+?)$",
@@ -245,6 +295,109 @@ def _parse_step(
                 target,
                 value=value,
                 issue="" if target else "Specify what should be verified.",
+            )
+        ]
+
+    press_key_match = re.match(
+        r"^(?:press|presses|hit|hits)\s+"
+        r"(enter|tab|escape|esc|backspace|delete|"
+        r"up|down|left|right)(?:\s+key)?"
+        r"(?:\s+(?:in|on|for)\s+(.+?))?$",
+        text,
+        re.IGNORECASE,
+    )
+    if press_key_match:
+        key_name = press_key_match.group(1).casefold()
+        key = {
+            "enter": "ENTER",
+            "tab": "TAB",
+            "escape": "ESC",
+            "esc": "ESC",
+            "backspace": "BACKSPACE",
+            "delete": "DELETE",
+            "up": "UP",
+            "down": "DOWN",
+            "left": "LEFT",
+            "right": "RIGHT",
+        }[key_name]
+        target = _clean_target(
+            press_key_match.group(2) or "focused control"
+        )
+        return [
+            RequirementAction(
+                line_number,
+                "Press key",
+                target,
+                value="{{{}}}".format(key),
+            )
+        ]
+
+    robot_keys_match = re.match(
+        r"^(?:press(?:es)?|send(?:s)?)\s+(?:robot\s+)?keys?\s+"
+        r"(.+?)(?:\s+(?:in|on|for)\s+(.+?))?$",
+        text,
+        re.IGNORECASE,
+    )
+    if robot_keys_match:
+        value = _single_cell_value(rows) or robot_keys_match.group(1)
+        value = value.strip().strip("\"'")
+        target = _clean_target(
+            robot_keys_match.group(2) or "focused control"
+        )
+        return [
+            RequirementAction(
+                line_number,
+                "Robot Keys",
+                target,
+                value=value,
+                issue="" if value else "Specify one or more keyboard keys.",
+            )
+        ]
+
+    scroll_until_match = re.match(
+        r"^scrolls?\s+until\s+(.+?)\s+is\s+visible\s+using\s+"
+        r"([+-]?[0-9]+)\s*,\s*([+-]?[0-9]+)$",
+        text,
+        re.IGNORECASE,
+    )
+    if scroll_until_match:
+        return [
+            RequirementAction(
+                line_number,
+                "Scroll until visible",
+                _clean_target(scroll_until_match.group(1)),
+                value="{},{}".format(
+                    scroll_until_match.group(2),
+                    scroll_until_match.group(3),
+                ),
+            )
+        ]
+
+    scroll_match = re.match(
+        r"^scrolls?\s+(?:(?:([+-]?[0-9]+)\s*,\s*([+-]?[0-9]+))"
+        r"|(up|down)(?:\s+([0-9]+))?)"
+        r"(?:\s+(?:in|on|for)\s+(.+?))?$",
+        text,
+        re.IGNORECASE,
+    )
+    if scroll_match:
+        if scroll_match.group(1) is not None:
+            value = "{},{}".format(
+                scroll_match.group(1), scroll_match.group(2)
+            )
+            target_value = scroll_match.group(5)
+        else:
+            direction = scroll_match.group(3).upper()
+            steps = scroll_match.group(4) or "1"
+            value = "{} {}".format(direction, steps)
+            target_value = scroll_match.group(5)
+        target = _clean_target(target_value or "focused control")
+        return [
+            RequirementAction(
+                line_number,
+                "Scroll",
+                target,
+                value=value,
             )
         ]
 
@@ -295,7 +448,78 @@ def _parse_step(
         ]
 
     click_match = re.match(
-        r"^(?:click|clicks|press|presses|select|selects)\s+(.+?)$",
+        r"^(?:double[\s-]?click|double[\s-]?clicks)\s+(.+?)$",
+        text,
+        re.IGNORECASE,
+    )
+    if click_match:
+        target = _clean_target(click_match.group(1))
+        return [
+            RequirementAction(
+                line_number,
+                "Double-click",
+                target,
+                issue="" if target else "Specify the control to double-click.",
+            )
+        ]
+
+    click_match = re.match(
+        r"^(?:right[\s-]?click|right[\s-]?clicks)\s+(.+?)$",
+        text,
+        re.IGNORECASE,
+    )
+    if click_match:
+        target = _clean_target(click_match.group(1))
+        return [
+            RequirementAction(
+                line_number,
+                "Right-click",
+                target,
+                issue="" if target else "Specify the control to right-click.",
+            )
+        ]
+
+    select_match = re.match(
+        r"^(?:select|choose)\s+(.+?)\s+(?:from|in)\s+(.+?)$",
+        text,
+        re.IGNORECASE,
+    )
+    if select_match:
+        value = _single_cell_value(rows) or _clean_target(
+            select_match.group(1)
+        )
+        target = _clean_target(select_match.group(2))
+        return [
+            RequirementAction(
+                line_number,
+                "Select",
+                target,
+                value=value,
+                issue=(
+                    "" if target and value
+                    else "Specify a dropdown and the option to select."
+                ),
+            )
+        ]
+
+    clear_match = re.match(
+        r"^(?:clear|clears|empty|empties)\s+(.+?)$",
+        text,
+        re.IGNORECASE,
+    )
+    if clear_match:
+        target = _clean_target(clear_match.group(1))
+        return [
+            RequirementAction(
+                line_number,
+                "Clear",
+                target,
+                issue="" if target else "Specify the input field to clear.",
+            )
+        ]
+
+    click_match = re.match(
+        r"^(?:click|clicks|press|presses)\s+(.+?)$",
         text,
         re.IGNORECASE,
     )
@@ -413,7 +637,7 @@ def _single_cell_value(rows: List[Tuple[str, ...]]) -> str:
 def _clean_target(value: str) -> str:
     cleaned = re.sub(
         r"\b(?:the|a|an|side\s+menu|side\s+navigation|button|field|control|"
-        r"screen|page|application|app)\b",
+        r"check\s*box|drop\s*down|combo\s*box|screen|page|application|app)\b",
         " ",
         value,
         flags=re.IGNORECASE,
